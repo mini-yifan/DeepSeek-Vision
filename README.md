@@ -1,121 +1,146 @@
 # DeepSeek Vision
 
-> 让纯文本模型（如 DeepSeek）"看见"图片的开源 Agent Skill。
+**Give text-only LLMs (like DeepSeek) the ability to "see" images — as an open-source Agent Skill.**
 
-`deepseek-vision` 通过调用 OpenAI 兼容的多模态视觉 API，将图片、截图、UI 设计稿、图表、游戏画面和海报等内容，转换为结构化的八字段文本描述（`<vision-context>`），使纯文本模型能够基于**真实的视觉信息**回答问题、分析内容或做出决策，彻底告别"根据文件名和上下文猜图片内容"的尴尬。
+[**English**](README.md) | [**简体中文**](README.zh-CN.md)
 
-## 项目介绍
+![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)
+![Python 3](https://img.shields.io/badge/Python-3-blue.svg)
+![Platform](https://img.shields.io/badge/Platform-macOS%20%7C%20Linux%20%7C%20Windows-lightgrey)
+![Dependencies](https://img.shields.io/badge/Dependencies-Zero-brightgreen.svg)
+![Skill](https://img.shields.io/badge/Agent%20Skill-Ready-orange.svg)
 
-纯文本大模型（如 DeepSeek）无法直接"看"图片，而视觉信息在真实任务中无处不在：网页截图、UI 设计稿、数据图表、游戏画面、产品海报……过去只能靠人工转述或直接放弃视觉任务。
+---
 
-`deepseek-vision` 解决的就是这个问题：
+## Table of Contents
 
-1. 你给出图片路径，以及可选的分析焦点（`--question`）；
-2. 脚本将图片发送给 OpenAI 兼容的多模态视觉 API（默认阿里云百炼 `qwen3.7-flash`，支持深度思考）；
-3. 视觉模型返回固定结构的八字段文本描述，脚本以 `<vision-context>` 块输出到终端；
-4. 主模型（DeepSeek）基于这份结构化描述回答问题、执行分析或做出决策。
+1. [What is DeepSeek Vision?](#what-is-deepseek-vision)
+2. [Why You Need It](#why-you-need-it)
+3. [Features](#features)
+4. [Quick Start](#quick-start)
+5. [Usage](#usage)
+6. [Configuration](#configuration)
+7. [Output Format](#output-format)
+8. [Use as an Agent Skill](#use-as-an-agent-skill)
+9. [Testing](#testing)
+10. [Project Structure](#project-structure)
+11. [FAQ](#faq)
+12. [Security](#security)
+13. [License](#license)
 
-它既是一个开箱即用的命令行工具，也是一个标准的 Agent Skill（见 [`SKILL.md`](deepseek-vision/SKILL.md)），可作为 Qoder、Claude Code 等支持 Skill 机制的编码代理的能力扩展，开箱即用。
+---
 
-## 特性
+## What is DeepSeek Vision?
 
-- **零依赖**：仅使用 Python 3 标准库实现，无需安装任何第三方包（`certifi` 为可选增强项）
-- **跨平台**：macOS / Linux / Windows 均提供一键启动脚本
-- **服务商无关**：支持任意 OpenAI 兼容的 `chat/completions` 视觉端点，通过环境变量切换
-- **深度思考**：默认开启视觉模型深度思考模式，可随时关闭以降低成本
-- **精准定位**：`--coords` 模式额外输出视觉元素归一化坐标（0-1000），支持 UI 自动化点击、元素选择等场景
-- **智能缓存**：相同图片 + 相同问题的请求直接命中本地缓存，不重复调用 API，省钱又省时
-- **结构化输出**：固定八字段 + 可视化证据引用，最大限度降低幻觉风险
-- **优雅失败**：API 不可用时输出明确的 `VISION_UNAVAILABLE: <reason>` 错误码，绝不伪造图片内容
+`deepseek-vision` is a zero-dependency, cross-platform tool that gives **text-only LLMs the ability to understand images**. It calls an OpenAI-compatible multimodal vision API to convert an image into a **structured 8-field text description** (`<vision-context>`), so the main model can answer questions, analyze content, and make decisions based on **real visual information** — never by guessing from file names or context.
 
-## 快速开始
-
-### 环境要求
-
-- Python 3（仅标准库）
-- 一个 OpenAI 兼容的多模态视觉 API Key（默认使用阿里云百炼 DashScope）
-
-### 1. 克隆仓库
-
-```bash
-git clone https://github.com/<your-username>/deepseek-vision.git
-cd deepseek-vision
+```
+Your image ──► describe.py ──► Vision API ──► <vision-context>
+  (PNG/JPG/WEBP)   (std-lib)   (OpenAI-compatible)   8-field text
+                                                        │
+                                          Text-only model (e.g. DeepSeek)
+                                          answers / analyzes / decides
 ```
 
-### 2. 配置 API Key
+## Why You Need It
+
+Text-only LLMs (such as DeepSeek) cannot "see" images directly, yet visual information is everywhere: web screenshots, UI design drafts, data charts, game frames, product posters... Without this skill, visual tasks are either abandoned or passed to manual transcription.
+
+DeepSeek Vision solves this in 4 steps:
+
+1. You provide an image path and an optional analysis focus (`--question`).
+2. The script sends the image to an OpenAI-compatible vision endpoint (default: Alibaba Cloud Bailian `qwen3.7-flash`, with deep thinking enabled).
+3. The vision model returns a fixed 8-field structured description, printed as a `<vision-context>` block.
+4. The main model (DeepSeek) reasons over that description to answer, analyze, or act.
+
+It works both as a **standalone CLI tool** and as a **standard Agent Skill** (see [`SKILL.md`](deepseek-vision/SKILL.md)) that plugs into Skill-enabled coding agents such as Qoder and Claude Code.
+
+## Features
+
+| Feature | Description |
+|---|---|
+| **Zero dependencies** | Built on the Python 3 standard library only (`certifi` is an optional enhancement) |
+| **Cross-platform** | One-click launchers for macOS, Linux, and Windows |
+| **Provider-agnostic** | Works with any OpenAI-compatible `chat/completions` vision endpoint, switchable via environment variables |
+| **Deep thinking** | Deep-thinking mode is on by default; toggle it off anytime to cut costs |
+| **Precise localization** | `--coords` mode outputs normalized bounding boxes (0-1000) for UI automation and element picking |
+| **Smart caching** | Identical image + question hits the local cache without calling the API again — saves money and latency |
+| **Structured output** | Fixed 8 fields with explicit visual evidence to minimize hallucination risk |
+| **Graceful failure** | Emits a clear `VISION_UNAVAILABLE: <reason>` code when the API is unreachable — never fabricates image content |
+
+## Quick Start
+
+### Prerequisites
+
+- Python 3 (standard library only)
+- An API key for an OpenAI-compatible multimodal vision endpoint (default: Alibaba Cloud Bailian / DashScope)
+
+### 1. Clone the repository
 
 ```bash
-# 阿里云百炼（默认端点）
+git clone https://github.com/mini-yifan/DeepSeek-Vision.git
+cd DeepSeek-Vision
+```
+
+### 2. Configure your API key
+
+```bash
+# Alibaba Cloud Bailian (default endpoint)
 export VISION_API_KEY="sk-Your-API-Key"
 ```
 
-> 兼容旧配置 `export DASHSCOPE_API_KEY="sk-Your-Bailian-Key"`；`VISION_API_KEY` 优先级更高。
+> The legacy `export DASHSCOPE_API_KEY="sk-Your-Bailian-Key"` still works; `VISION_API_KEY` takes priority.
 
-### 3. 描述一张图片
+### 3. Describe an image
 
-macOS / Linux：
+**macOS / Linux:**
 
 ```bash
 sh deepseek-vision/scripts/describe.sh /path/to/image.png
 ```
 
-Windows CMD / PowerShell：
+**Windows (CMD / PowerShell):**
 
 ```bat
 scripts\describe.cmd C:\path\to\image.png
 ```
 
-## 使用方法
+## Usage
 
 ```bash
-sh deepseek-vision/scripts/describe.sh <image_path> [--question "分析焦点或决策目标"] [--coords]
+sh deepseek-vision/scripts/describe.sh <image_path> [--question "analysis focus or decision goal"] [--coords]
 ```
 
-| 参数 | 说明 |
+| Argument | Description |
 |---|---|
-| `<image_path>` | 图片路径（绝对或相对路径，支持 PNG / JPG / WEBP，不超过 8MB） |
-| `--question` / `-q` | 可选。分析焦点或决策目标，建议由你从当前任务中提炼；没有明确焦点时省略 |
-| `--coords` | 可选。额外输出视觉元素边界框（归一化 0-1000 坐标），用于 UI 定位 / 点击任务 |
+| `<image_path>` | Path to the image file (absolute or relative; PNG / JPG / WEBP, up to 8MB) |
+| `--question`, `-q` | Optional. The analysis focus or decision goal, refined from your current task; omit when you need a full picture |
+| `--coords` | Optional. Additionally output bounding boxes of visual elements (normalized 0-1000) for UI positioning / clicking tasks |
 
-示例——分析网页截图中的按钮：
+**Example — analyze the buttons on a webpage screenshot:**
 
 ```bash
-sh deepseek-vision/scripts/describe.sh /tmp/webpage.png --question "这个页面有哪些按钮，分别在哪里？"
+sh deepseek-vision/scripts/describe.sh /tmp/webpage.png --question "What buttons are on this page and where are they?"
 ```
 
-> **跨平台约定**：macOS / Linux 一律使用 `sh scripts/describe.sh`，Windows 一律使用 `scripts\describe.cmd`。请勿直接调用 `python` / `python3` / `py -3`——启动脚本会在运行时自动选择 Python 3 解释器，且路径解析与当前工作目录无关。
+> **Cross-platform convention:** always use `sh scripts/describe.sh` on macOS/Linux and `scripts\describe.cmd` on Windows. Never call `python`, `python3`, or `py -3` directly — the launchers select a Python 3 interpreter at runtime and resolve `describe.py` relative to their own location, so the working directory does not matter.
 
-## 输出格式
+## Configuration
 
-脚本输出一个 `<vision-context>` 块，包含固定八字段（字段标签固定为英文，内容默认使用中文）：
+All configuration is done via environment variables — no config file needed.
 
-| 字段 | 含义 | 用途 |
+| Variable | Required | Description |
 |---|---|---|
-| `image_overview` | 图片基础描述 | 快速了解图片是什么 |
-| `visible_text` | 可见文本 / OCR 内容 | 读取截图中的文字、代码、标签 |
-| `objects_and_layout` | 物体、位置、数量与关系 | 理解布局与结构 |
-| `charts_or_data` | 图表 / 表格 / 数据细节（无则 `none`） | 数据分析 |
-| `user_request` | 对当前分析目标的重述 | 确认视觉分析与当前任务一致 |
-| `user_request_answer` | 基于图片对分析目标的回答 | 直接给出答案 |
-| `evidence` | 支撑答案的视觉证据 | 判断可靠性 |
-| `uncertainty` | 不清晰、被遮挡或猜测的内容 | 识别幻觉风险 |
+| `VISION_API_KEY` | one of the two | API key for the current vision service; takes priority over `DASHSCOPE_API_KEY` |
+| `DASHSCOPE_API_KEY` | one of the two | Legacy config for compatibility; used by the default Bailian endpoint |
+| `VISION_API_URL` | No | Full OpenAI-compatible `chat/completions` URL; defaults to the Bailian endpoint |
+| `VISION_MODEL` | No | Vision model ID; defaults to `qwen3.7-flash` |
+| `VISION_THINKING` | No | Deep-thinking switch: `on` / `off`; defaults to `on` |
+| `VISION_THINKING_PARAM` | No | Name of the deep-thinking parameter; defaults to `enable_thinking` |
+| `VISION_THINKING_ON_VALUE` | No | JSON value when thinking is enabled; defaults to `true` |
+| `VISION_THINKING_OFF_VALUE` | No | JSON value when thinking is disabled; defaults to `false` |
 
-`--coords` 模式会追加 `<visual-primitives>` 块输出坐标（xyxy 顺序，归一化 0-1000；像素换算：`pixel = 归一化值 / 1000 × 图片宽或高`）。
-
-## 环境变量
-
-| 变量 | 必填 | 说明 |
-|---|---|---|
-| `VISION_API_KEY` | 二选一 | 当前视觉服务的 API Key，优先于 `DASHSCOPE_API_KEY` |
-| `DASHSCOPE_API_KEY` | 二选一 | 旧版兼容配置，用于默认的百炼端点 |
-| `VISION_API_URL` | 否 | 完整的 OpenAI 兼容 `chat/completions` URL，默认为百炼端点 |
-| `VISION_MODEL` | 否 | 视觉模型 ID，默认为 `qwen3.7-flash` |
-| `VISION_THINKING` | 否 | 深度思考开关，`on` / `off`，默认为 `on` |
-| `VISION_THINKING_PARAM` | 否 | 深度思考参数名，默认为 `enable_thinking` |
-| `VISION_THINKING_ON_VALUE` | 否 | 开启深度思考时该参数的 JSON 值，默认为 `true` |
-| `VISION_THINKING_OFF_VALUE` | 否 | 关闭深度思考时该参数的 JSON 值，默认为 `false` |
-
-切换到 OpenAI 或其他服务商：
+**Switch to OpenAI or another provider:**
 
 ```bash
 export VISION_API_URL="https://api.openai.com/v1/chat/completions"
@@ -123,7 +148,7 @@ export VISION_API_KEY="Your-API-Key"
 export VISION_MODEL="Your-vision-model-name"
 ```
 
-如果服务商通过 `reasoning_effort` 控制推理强度：
+**If your provider controls reasoning via `reasoning_effort`:**
 
 ```bash
 export VISION_THINKING_PARAM="reasoning_effort"
@@ -131,64 +156,88 @@ export VISION_THINKING_ON_VALUE="high"
 export VISION_THINKING_OFF_VALUE="none"
 ```
 
-## 作为 Agent Skill 使用
+## Output Format
 
-`deepseek-vision` 同时是一个标准的 Agent Skill，为支持 Skill 机制的编码代理（如 Qoder、Claude Code）提供视觉能力：
+The script prints a `<vision-context>` block with these fixed 8 fields (labels are always in English; the content follows the language of your request, Chinese by default):
 
-- 技能定义与工作流：[`SKILL.md`](deepseek-vision/SKILL.md)
-- 典型使用示例（含完整输出样例）：[`examples.md`](deepseek-vision/examples.md)
-- 运行时配置、输出字段、缓存与故障排查：[`reference.md`](deepseek-vision/reference.md)
+| Field | Meaning | Purpose |
+|---|---|---|
+| `image_overview` | Basic description of the image | Quickly understand what the image is |
+| `visible_text` | Visible text / OCR content | Read text, code, and labels from screenshots |
+| `objects_and_layout` | Objects, positions, counts, and relationships | Understand layout and structure |
+| `charts_or_data` | Chart / table / data details (`none` if absent) | Data analysis |
+| `user_request` | Restatement of the current analysis goal | Confirm alignment with the current task |
+| `user_request_answer` | Answer to the goal based on the image | Direct answer |
+| `evidence` | Visual evidence supporting the answer | Judge reliability |
+| `uncertainty` | Unclear, occluded, or guessed content | Identify hallucination risks |
 
-当代理任务涉及图片理解时，应通过本 Skill 获取描述，**绝不**根据文件路径、文件名或上下文猜测图片内容。
+In `--coords` mode, an additional `<visual-primitives>` block is appended (xyxy order, normalized 0-1000). Pixel conversion: `pixel = normalized / 1000 × image width or height`.
 
-## 运行测试
+## Use as an Agent Skill
 
-项目附带单元测试（mock 网络请求，无需真实 API Key）：
+`deepseek-vision` is also a standard Agent Skill that provides vision capability to Skill-enabled coding agents (Qoder, Claude Code, etc.):
+
+| Document | What it covers |
+|---|---|
+| [`SKILL.md`](deepseek-vision/SKILL.md) | Skill definition and usage workflow |
+| [`examples.md`](deepseek-vision/examples.md) | Typical usage examples with full output samples |
+| [`reference.md`](deepseek-vision/reference.md) | Runtime config, output fields, caching, troubleshooting |
+
+When an agent task involves image understanding, it must obtain the description through this skill — **never** guess image content from the file path, file name, or surrounding context.
+
+## Testing
+
+The repository ships with unit tests (network calls are mocked — no real API key required):
 
 ```bash
 cd deepseek-vision
 python3 -m unittest discover -s tests -v
 ```
 
-## 项目结构
+## Project Structure
 
 ```
 .
-├── deepseek-vision/          # Skill 本体
-│   ├── SKILL.md              # Skill 定义与使用工作流
-│   ├── examples.md           # 使用示例与输出样例
-│   ├── reference.md          # 运行时配置 / 输出字段 / 缓存 / 故障排查
+├── deepseek-vision/              # The skill itself
+│   ├── SKILL.md                  # Skill definition and workflow
+│   ├── examples.md               # Usage examples and output samples
+│   ├── reference.md              # Runtime config / output fields / caching / troubleshooting
 │   ├── scripts/
-│   │   ├── describe.py       # 核心脚本（仅 Python 3 标准库）
-│   │   ├── describe.sh       # macOS / Linux 启动器
-│   │   └── describe.cmd      # Windows 启动器
+│   │   ├── describe.py           # Core script (Python 3 standard library only)
+│   │   ├── describe.sh           # macOS / Linux launcher
+│   │   └── describe.cmd          # Windows launcher
 │   └── tests/
-│       └── test_describe.py  # 单元测试
-├── README.md                 # 本文档
-├── CHANGELOG.md              # 变更日志
-├── CONTRIBUTING.md           # 贡献指南
-└── SECURITY.md               # 安全说明
+│       └── test_describe.py      # Unit tests
+├── README.md                     # This document (English)
+├── README.zh-CN.md               # README (Simplified Chinese)
+├── CHANGELOG.md                  # Changelog
+├── CONTRIBUTING.md               # Contribution guide
+└── SECURITY.md                   # Security policy
 ```
 
-## 常见问题
+## FAQ
 
-| 现象 | 原因 | 解决办法 |
+| Symptom | Cause | Fix |
 |---|---|---|
-| `python: command not found` | 直接调用了平台无关的 Python 命令 | macOS/Linux 用 `sh scripts/describe.sh`，Windows 用 `scripts\describe.cmd` |
-| `deepseek-vision: Python 3 was not found` | 系统没有可用的 Python 3 | 安装 Python 3 后重试 |
-| `VISION_UNAVAILABLE: ... is not set` | 未配置 API Key | 设置 `VISION_API_KEY`（或旧版 `DASHSCOPE_API_KEY`） |
-| `VISION_UNAVAILABLE: vision API HTTP 401` | Key 无效或已过期 | 在百炼控制台重新创建 Key |
-| `VISION_UNAVAILABLE: vision API HTTP 429` | 触发限流或额度不足 | 稍后重试或检查账户余额 |
-| `unsupported image format` | 图片不是 PNG / JPG / WEBP | 转换格式后重试（如 `sips -s format png in.jpg --out out.png`） |
-| `image too large` | 图片超过 8MB | 压缩图片后重试 |
+| `python: command not found` | Platform-specific Python commands called directly | Use `sh scripts/describe.sh` (macOS/Linux) or `scripts\describe.cmd` (Windows) |
+| `deepseek-vision: Python 3 was not found` | No usable Python 3 on the system | Install Python 3 and run the launcher again |
+| `VISION_UNAVAILABLE: ... is not set` | No API key configured | Set `VISION_API_KEY` (or legacy `DASHSCOPE_API_KEY`) |
+| `VISION_UNAVAILABLE: vision API HTTP 401` | Invalid or expired key | Recreate the key in the Bailian console |
+| `VISION_UNAVAILABLE: vision API HTTP 429` | Rate limited or out of quota | Retry later or check your balance |
+| `unsupported image format` | Image is not PNG / JPG / WEBP | Convert the format (e.g. `sips -s format png in.jpg --out out.png`) |
+| `image too large` | Image exceeds 8MB | Compress the image and retry |
 
-## 安全说明
+## Security
 
-- 脚本仅将图片发送到 `VISION_API_URL` 指定的视觉 API，不会在其他任何地方存储或上传图片
-- 缓存仅保存在本地 `~/.cache/deepseek-vision-cache.json`
-- 涉及敏感图片时，请删除缓存文件或进行一次性的分析
-- 发现安全漏洞，请参阅 [SECURITY.md](SECURITY.md) 中的报告方式，**不要**在公开 issue 中透露漏洞细节
+- The script sends the image **only** to the vision API specified by `VISION_API_URL`; it is never stored or uploaded anywhere else.
+- The cache lives only locally at `~/.cache/deepseek-vision-cache.json`.
+- For sensitive images, delete the cache file or do a one-time analysis.
+- To report a vulnerability, follow [SECURITY.md](SECURITY.md) — please do **not** disclose details in a public issue.
 
-## 开源协议
+## License
 
-本项目基于 [MIT License](LICENSE) 开源。你可以自由地使用、修改、分发和商用，只需保留版权声明与许可声明。
+This project is open-sourced under the [MIT License](LICENSE). You are free to use, modify, distribute, and commercialize it, as long as you retain the copyright and license notice.
+
+---
+
+*Made for the DeepSeek ecosystem — if you find it useful, give it a star!*
